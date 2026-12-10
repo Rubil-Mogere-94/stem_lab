@@ -5,6 +5,14 @@
 - Database: Turso.
 - Files: Supabase Storage.
 
+## Live now
+
+- Site: https://stem-lab-rouge.vercel.app
+- API: https://aaxrxuearhzfuewhvnzo.supabase.co/functions/v1/stemlab
+
+The API allows only the site origin (`ALLOWED_ORIGINS`). If you add a custom domain,
+add it to that secret and deploy the function again.
+
 ## 1. Turso database
 
 1. Make an account at https://app.turso.tech and create a database.
@@ -41,8 +49,11 @@ npx supabase secrets set \
 5. Deploy the function:
 
 ```bash
-npx supabase functions deploy stemlab --no-verify-jwt
+npx supabase functions deploy stemlab --no-verify-jwt --yes --use-api
 ```
+
+`--use-api` sends the files to Supabase without Docker. Run the command again after
+you change a secret.
 
 The API URL is `https://YOUR_PROJECT_REF.supabase.co/functions/v1/stemlab`.
 Check `.../api/health`. It must return `{"status":"ok","storage":"supabase"}`.
