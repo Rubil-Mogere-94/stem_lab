@@ -18,10 +18,10 @@ export default function CoursesPage({ app }: { app: AppApi }) {
         ))}
       </div>
 
-      {app.role === "instructor" && (
+      {app.role === "mentor" && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#BAE6FD] bg-[#E0F2FE] px-4 py-3">
-          <p className="text-sm font-bold text-[#0369A1]">Instructor mode: publish a new course and add its Google Meet link.</p>
-          <button onClick={() => app.go("instructor")} className="rounded-full bg-black px-4 py-2 text-xs font-bold text-white">Upload a course →</button>
+          <p className="text-sm font-bold text-[#0369A1]">Mentor mode: publish a new course and add its Google Meet link.</p>
+          <button onClick={() => app.go("mentor")} className="rounded-full bg-black px-4 py-2 text-xs font-bold text-white">Upload a course →</button>
         </div>
       )}
 
@@ -37,7 +37,7 @@ export default function CoursesPage({ app }: { app: AppApi }) {
               <div className="flex flex-1 flex-col p-5">
                 <div className="flex items-center gap-2">
                   <p className="text-xs font-extrabold tracking-wide text-[#0EA5E9]">{c.category.toUpperCase()}</p>
-                  {c.source === "instructor" && <span className="rounded-full bg-[#F0F7FF] px-2 py-0.5 text-[10px] font-extrabold text-[#0369A1]">NEW</span>}
+                  {c.source === "uploaded" && <span className="rounded-full bg-[#F0F7FF] px-2 py-0.5 text-[10px] font-extrabold text-[#0369A1]">NEW</span>}
                 </div>
                 <h3 className="mt-1.5 text-[18px] font-extrabold leading-snug [overflow-wrap:anywhere]">{c.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#475569]">{c.desc}</p>

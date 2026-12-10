@@ -65,7 +65,7 @@ export default function AuthPage({
           <p className="text-[22px] font-black tracking-tight">STEMLAB<span className="text-[#0EA5E9]">.</span></p>
           <p className="mt-8 text-xs font-extrabold tracking-[0.18em] text-[#0EA5E9]">STEM FOR ALL • JOI – STEM TEAM</p>
           <h1 className="font-serif-premium mt-4 max-w-[420px] text-[clamp(2.2rem,5vw,44px)] font-bold leading-[1.05]">Learn tech skills. Build real things.</h1>
-          <p className="mt-5 max-w-[380px] leading-relaxed text-[#475569]">Short lessons and real labs. Instructors publish courses and open their Google Meet room here.</p>
+          <p className="mt-5 max-w-[380px] leading-relaxed text-[#475569]">Short lessons and real labs. Technical mentors publish courses and open their Google Meet room here.</p>
           <div className="relative mt-8 h-[190px] max-w-[360px] overflow-hidden rounded-2xl bg-[#E0F2FE]" aria-hidden="true">
             <div className="absolute left-1/2 top-1/2 h-[240px] w-[240px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[20px] border-white/70" />
             <div className="absolute left-1/2 top-1/2 h-[150px] w-[150px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[16px] border-[#38BDF8]/50" />
@@ -91,7 +91,7 @@ export default function AuthPage({
           </div>
 
           <h2 className="font-serif-premium mt-5 text-2xl font-bold">{mode === "login" ? "Welcome back" : "Join STEMLAB"}</h2>
-          <p className="mt-1 text-sm text-[#475569]">{mode === "login" ? "Use your account to keep your progress." : "Learners join free. Teachers use the JOI code."}</p>
+          <p className="mt-1 text-sm text-[#475569]">{mode === "login" ? "Use your account to keep your progress." : "Learners join free. Technical mentors use the JOI code."}</p>
 
           <form onSubmit={submit} noValidate className="mt-4">
             {mode === "register" && (
@@ -110,7 +110,7 @@ export default function AuthPage({
             </label>
             {mode === "register" && (
               <label className="mt-3 block text-sm font-bold">
-                Instructor code — teachers only
+                Technical mentor code
                 <input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder="Ask the JOI team" className={field} />
                 <span className="mt-1 block text-xs font-semibold text-[#475569]">Leave empty to join as a learner.</span>
               </label>

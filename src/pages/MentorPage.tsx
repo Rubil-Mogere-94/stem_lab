@@ -3,7 +3,7 @@ import { api, apiEnabled } from "../lib/api";
 import { isMeetLink } from "../lib/store";
 import type { AppApi } from "../types";
 
-type Errors = Partial<Record<"title" | "desc" | "overview" | "instructor" | "meetLink" | "references", string>>;
+type Errors = Partial<Record<"title" | "desc" | "overview" | "mentor" | "meetLink" | "references", string>>;
 
 const emptyForm = {
   title: "",
@@ -11,7 +11,7 @@ const emptyForm = {
   level: "Beginner",
   desc: "",
   overview: "",
-  instructor: "Alex — JOI STEM Team",
+  mentor: "Alex — JOI STEM Team",
   meetLink: "",
   materialName: "",
   requirements: "A smartphone and an internet connection",
@@ -19,7 +19,7 @@ const emptyForm = {
   sessionTitles: "",
 };
 
-export default function InstructorPage({ app }: { app: AppApi }) {
+export default function MentorPage({ app }: { app: AppApi }) {
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<Errors>({});
   const [meetDraft, setMeetDraft] = useState<Record<string, string>>({});
@@ -37,7 +37,7 @@ export default function InstructorPage({ app }: { app: AppApi }) {
     if (form.title.trim().length < 4) next.title = "Add a course title (at least 4 characters).";
     if (form.desc.trim().length < 12) next.desc = "Write a short card description (at least 12 characters).";
     if (form.overview.trim().length < 30) next.overview = "Write an overview of at least 30 characters.";
-    if (!form.instructor.trim()) next.instructor = "Add the instructor name.";
+    if (!form.mentor.trim()) next.mentor = "Add the technical mentor name.";
     if (form.meetLink.trim() && !isMeetLink(form.meetLink)) next.meetLink = "Use a Google Meet link like https://meet.google.com/abc-defg-hij";
     if (!form.references.split("\n").some((line) => line.trim())) next.references = "Add at least one reference, as the JOI guidelines ask.";
     setErrors(next);
@@ -64,7 +64,7 @@ export default function InstructorPage({ app }: { app: AppApi }) {
       level: form.level,
       desc: form.desc.trim(),
       overview: form.overview.trim(),
-      instructor: form.instructor.trim(),
+      mentor: form.mentor.trim(),
       meetLink: form.meetLink.trim(),
       requirements: form.requirements.split("\n").map((line) => line.trim()).filter(Boolean),
       references: form.references.split("\n").map((line) => line.trim()).filter(Boolean),
@@ -89,8 +89,8 @@ export default function InstructorPage({ app }: { app: AppApi }) {
   const field = "mt-1.5 w-full rounded-xl border border-[#DCEEFF] bg-[#F0F7FF] px-3 py-2.5 text-sm text-[#0F172A] outline-none placeholder:text-slate-400";
 
   return (
-    <section aria-label="Instructor tools">
-      <p className="text-xs font-extrabold tracking-[0.18em] text-[#0EA5E9]">INSTRUCTOR WORKSPACE</p>
+    <section aria-label="Mentor tools">
+      <p className="text-xs font-extrabold tracking-[0.18em] text-[#0EA5E9]">MENTOR WORKSPACE</p>
       <h2 className="font-serif-premium mt-3 text-[clamp(2rem,5vw,42px)] font-bold leading-tight">Upload a course</h2>
       <p className="mt-3 max-w-[620px] text-[#475569]">Publish a course to the catalogue and attach its Google Meet room. Every field you send appears in the learner view at once.</p>
 
@@ -132,9 +132,9 @@ export default function InstructorPage({ app }: { app: AppApi }) {
           </label>
 
           <label className="mt-4 block text-sm font-bold">
-            Instructor *
-            <input value={form.instructor} onChange={(e) => set("instructor", e.target.value)} className={field} />
-            {errors.instructor && <span className="mt-1 block text-xs font-bold text-[#B91C1C]">{errors.instructor}</span>}
+            Technical mentor *
+            <input value={form.mentor} onChange={(e) => set("mentor", e.target.value)} className={field} />
+            {errors.mentor && <span className="mt-1 block text-xs font-bold text-[#B91C1C]">{errors.mentor}</span>}
           </label>
 
           <label className="mt-4 block text-sm font-bold">
@@ -220,13 +220,13 @@ export default function InstructorPage({ app }: { app: AppApi }) {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-base font-extrabold [overflow-wrap:anywhere]">{c.title}</h4>
-                  <span className="rounded-full bg-[#F0F7FF] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#0369A1]">{c.source === "instructor" ? "Uploaded" : "Seed"}</span>
+                  <span className="rounded-full bg-[#F0F7FF] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#0369A1]">{c.source === "uploaded" ? "Uploaded" : "Seed"}</span>
                 </div>
-                <p className="mt-1 text-xs font-semibold text-[#475569]">{c.category} • {c.sessions.length} sessions • {c.instructor}</p>
+                <p className="mt-1 text-xs font-semibold text-[#475569]">{c.category} • {c.sessions.length} sessions • {c.mentor}</p>
               </div>
               <div className="flex shrink-0 gap-2">
                 <button onClick={() => app.openCourse(c)} className="rounded-full border border-[#DCEEFF] px-3 py-1.5 text-xs font-bold text-[#0369A1]">Open</button>
-                {c.source === "instructor" && (
+                {c.source === "uploaded" && (
                   <button
                     onClick={() => {
                       if (window.confirm(`Delete "${c.title}"? Learners will lose access.`)) app.deleteCourse(c.id);

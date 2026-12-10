@@ -21,8 +21,8 @@ export default function HomePage({ app }: { app: AppApi }) {
       <div className="mt-7 flex flex-wrap gap-3">
         <button onClick={() => app.go("courses")} className="rounded-full bg-black px-6 py-3.5 text-sm font-bold text-white shadow-sm">Browse Courses →</button>
         <button onClick={() => app.go("paths")} className="rounded-full border border-[#DCEEFF] bg-white px-6 py-3.5 text-sm font-bold text-[#0F172A] shadow-sm">View Paths</button>
-        {app.role === "instructor" && (
-          <button onClick={() => app.go("instructor")} className="rounded-full border border-[#BAE6FD] bg-[#E0F2FE] px-6 py-3.5 text-sm font-bold text-[#0369A1] shadow-sm">Publish a course</button>
+        {app.role === "mentor" && (
+          <button onClick={() => app.go("mentor")} className="rounded-full border border-[#BAE6FD] bg-[#E0F2FE] px-6 py-3.5 text-sm font-bold text-[#0369A1] shadow-sm">Publish a course</button>
         )}
       </div>
 

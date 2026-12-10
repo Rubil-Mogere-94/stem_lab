@@ -12,7 +12,7 @@ import LabsPage from "./pages/LabsPage";
 import PathsPage from "./pages/PathsPage";
 import DashboardPage from "./pages/DashboardPage";
 import GuidelinesPage from "./pages/GuidelinesPage";
-import InstructorPage from "./pages/InstructorPage";
+import MentorPage from "./pages/MentorPage";
 
 const KEYS = {
   courses: "stemlab.courses",
@@ -151,7 +151,7 @@ export default function App() {
 
   const joinMeet = (course: Course) => {
     if (!isMeetLink(course.meetLink)) {
-      toast("This course has no valid Google Meet link yet. An instructor can add one.", "err");
+      toast("This course has no valid Google Meet link yet. A technical mentor can add one.", "err");
       return;
     }
     window.open(course.meetLink, "_blank", "noopener,noreferrer");
@@ -212,14 +212,14 @@ export default function App() {
       overview: draft.overview,
       level: draft.level,
       price: "$0",
-      instructor: draft.instructor,
+      mentor: draft.mentor,
       meetLink: draft.meetLink,
       requirements: draft.requirements.length ? draft.requirements : ["A smartphone and an internet connection"],
       references: draft.references,
       materialName: draft.materialName,
       materialUrl: draft.materialUrl,
       sessions,
-      source: "instructor",
+      source: "uploaded",
     };
     setCourses([course, ...courses]);
     setSelectedCourseId(course.id);
@@ -292,7 +292,7 @@ export default function App() {
   };
 
   const searchCount = filterCourses(courses, "All", query).length;
-  const visibleNav = navItems.filter((item) => item.id !== "instructor" || role === "instructor");
+  const visibleNav = navItems.filter((item) => item.id !== "mentor" || role === "mentor");
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
@@ -304,7 +304,7 @@ export default function App() {
       <div className="mx-4 mb-4 rounded-2xl border border-[#DCEEFF] bg-[#F0F7FF] px-3 py-2">
         <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#0369A1]">Signed in as</p>
         <p className="mt-0.5 truncate text-sm font-extrabold text-[#0F172A]">{user.name}</p>
-        <p className="text-xs font-semibold capitalize text-[#475569]">{role} account</p>
+        <p className="text-xs font-semibold text-[#475569]">{role === "mentor" ? "Technical mentor" : "Learner"} account</p>
       </div>
 
       <nav className="px-3" aria-label="Main navigation">
@@ -339,7 +339,7 @@ export default function App() {
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0EA5E9] text-sm font-black text-white">{initials}</span>
           <div className="min-w-0">
             <p className="truncate text-sm font-extrabold text-[#0F172A]">{user.name}</p>
-            <p className="text-xs font-semibold capitalize text-[#475569]">{role}</p>
+            <p className="text-xs font-semibold text-[#475569]">{role === "mentor" ? "Technical mentor" : "Learner"}</p>
           </div>
           <button onClick={() => go("dashboard")} className="ml-auto rounded-full border border-[#DCEEFF] px-2.5 py-1 text-xs font-bold text-[#0369A1]">View</button>
         </div>
@@ -379,8 +379,8 @@ export default function App() {
               </label>
               {query && <button onClick={() => { setQuery(""); toast("Search cleared."); }} className="shrink-0 text-xs font-bold text-[#0369A1]">Clear</button>}
             </div>
-            {role === "instructor" && (
-              <button onClick={() => go("instructor")} className="rounded-full border border-[#BAE6FD] bg-[#E0F2FE] px-3 py-2 text-xs font-extrabold text-[#0369A1]">Instructor tools</button>
+            {role === "mentor" && (
+              <button onClick={() => go("mentor")} className="rounded-full border border-[#BAE6FD] bg-[#E0F2FE] px-3 py-2 text-xs font-extrabold text-[#0369A1]">Mentor tools</button>
             )}
             <button onClick={() => go("dashboard")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0EA5E9] text-sm font-black text-white" aria-label={`Open dashboard for ${user.name}`}>{initials}</button>
           </header>
@@ -399,14 +399,14 @@ export default function App() {
             {page === "paths" && <PathsPage app={api} />}
             {page === "dashboard" && <DashboardPage app={api} />}
             {page === "guidelines" && <GuidelinesPage app={api} />}
-            {page === "instructor" && (
-              role === "instructor" ? (
-                <InstructorPage app={api} />
+            {page === "mentor" && (
+              role === "mentor" ? (
+                <MentorPage app={api} />
               ) : (
-                <section aria-label="Instructors only" className="rounded-[20px] border border-[#DCEEFF] bg-white p-6 shadow-sm">
-                  <p className="text-xs font-extrabold tracking-[0.18em] text-[#0EA5E9]">INSTRUCTORS ONLY</p>
+                <section aria-label="Technical mentors only" className="rounded-[20px] border border-[#DCEEFF] bg-white p-6 shadow-sm">
+                  <p className="text-xs font-extrabold tracking-[0.18em] text-[#0EA5E9]">TECHNICAL MENTORS ONLY</p>
                   <h2 className="font-serif-premium mt-3 text-3xl font-bold">Your account is a learner account</h2>
-                  <p className="mt-3 max-w-[560px] leading-relaxed text-[#475569]">Course upload and Google Meet links need an approved instructor account. Ask the JOI team for the instructor code, then create a new instructor account.</p>
+                  <p className="mt-3 max-w-[560px] leading-relaxed text-[#475569]">Course upload and Google Meet links need an approved technical mentor account. Ask the JOI team for the technical mentor code, then create a new account.</p>
                   <div className="mt-5 flex flex-wrap gap-2">
                     <button onClick={() => go("guidelines")} className="rounded-full bg-black px-5 py-2.5 text-sm font-bold text-white">Read the guidelines →</button>
                     <button onClick={logout} className="rounded-full border border-[#DCEEFF] px-5 py-2.5 text-sm font-bold text-[#0369A1]">Log out and use the code</button>

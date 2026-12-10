@@ -8,8 +8,7 @@ Stemlab+Ui+Renders.tar.gz
 .env.local
 *.local
 
+supabase/.temp/
+supabase/functions/.env
 backend/.venv/
-backend/__pycache__/
-backend/app/__pycache__/
-backend/stemlab.db
 backend/uploads/

@@ -42,14 +42,14 @@ export default function CourseDetailPage({ app }: { app: AppApi }) {
               <p className="text-xs font-extrabold tracking-wide text-[#0369A1]">LIVE CLASS</p>
               <span className={`h-2 w-2 rounded-full ${isMeetLink(course.meetLink) ? "bg-[#22C55E]" : "bg-[#94A3B8]"}`} aria-hidden="true" />
             </div>
-            <p className="mt-1.5 text-sm font-bold">{course.instructor}</p>
+            <p className="mt-1.5 text-sm font-bold">{course.mentor}</p>
             <p className="mt-1 break-all text-[11px] leading-relaxed text-[#475569]">{isMeetLink(course.meetLink) ? course.meetLink : "No Google Meet link yet."}</p>
             <div className="mt-3 flex gap-2">
               <button onClick={() => app.joinMeet(course)} className="flex-1 rounded-full bg-black px-3 py-2 text-xs font-bold text-white">Join on Meet</button>
               <button onClick={() => app.copyMeet(course)} className="rounded-full border border-[#DCEEFF] bg-white px-3 py-2 text-xs font-bold text-[#0369A1]">Copy</button>
             </div>
-            {app.role === "instructor" && (
-              <button onClick={() => app.go("instructor")} className="mt-3 w-full text-xs font-bold text-[#0369A1] underline underline-offset-4">Edit the Meet link →</button>
+            {app.role === "mentor" && (
+              <button onClick={() => app.go("mentor")} className="mt-3 w-full text-xs font-bold text-[#0369A1] underline underline-offset-4">Edit the Meet link →</button>
             )}
           </div>
 
@@ -113,7 +113,7 @@ export default function CourseDetailPage({ app }: { app: AppApi }) {
           <div className="mt-6 rounded-[20px] border border-[#DCEEFF] bg-white p-6 shadow-sm">
             <h3 className="font-serif-premium text-2xl font-bold">Research &amp; References</h3>
             <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-[#475569]">
-              {(course.references?.length ? course.references : ["References will be added by the instructor."]).map((item) => (
+              {(course.references?.length ? course.references : ["References will be added by the technical mentor."]).map((item) => (
                 <li key={item}>{item}</li>
               ))}
               <li>Compare at least two trusted sources before you draw a conclusion.</li>

@@ -6,9 +6,9 @@ export type Page =
   | "paths"
   | "dashboard"
   | "guidelines"
-  | "instructor";
+  | "mentor";
 
-export type Role = "learner" | "instructor";
+export type Role = "learner" | "mentor";
 
 export type ToastKind = "ok" | "err";
 
@@ -37,14 +37,14 @@ export type Course = {
   overview: string;
   level: string;
   price: string;
-  instructor: string;
+  mentor: string;
   meetLink: string;
   requirements?: string[];
   references?: string[];
   materialName?: string;
   materialUrl?: string;
   sessions: Session[];
-  source: "seed" | "instructor";
+  source: "seed" | "uploaded";
 };
 
 export type CourseDraft = {
@@ -53,7 +53,7 @@ export type CourseDraft = {
   level: string;
   desc: string;
   overview: string;
-  instructor: string;
+  mentor: string;
   meetLink: string;
   requirements: string[];
   references: string[];

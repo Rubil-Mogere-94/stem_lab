@@ -87,8 +87,8 @@ export default function DashboardPage({ app }: { app: AppApi }) {
               ))}
             </ul>
           )}
-          {app.role === "instructor" && (
-            <button onClick={() => app.go("instructor")} className="mt-4 w-full rounded-full border border-[#DCEEFF] py-2.5 text-sm font-bold text-[#0369A1]">Manage courses and Meet links →</button>
+          {app.role === "mentor" && (
+            <button onClick={() => app.go("mentor")} className="mt-4 w-full rounded-full border border-[#DCEEFF] py-2.5 text-sm font-bold text-[#0369A1]">Manage courses and Meet links →</button>
           )}
         </div>
       </div>

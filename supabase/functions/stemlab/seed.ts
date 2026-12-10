@@ -1,4 +1,6 @@
-[
+import type { Course } from "./types.ts";
+
+export const seedCourses: Course[] = [
   {
     "id": "tech",
     "letter": "T",
@@ -9,7 +11,7 @@
     "overview": "This course builds everyday tech confidence. Learners explore devices, apps, files, passwords, and safe online habits through small, guided activities.",
     "level": "Beginner",
     "price": "$0",
-    "instructor": "Alex — JOI STEM Team",
+    "mentor": "Alex — JOI STEM Team",
     "meetLink": "https://meet.google.com/lookup/stemlab-tech",
     "requirements": [
       "A smartphone and an internet connection"
@@ -44,7 +46,9 @@
         "homework": "Explain your choices and what you would improve next."
       }
     ],
-    "source": "seed"
+    "source": "seed",
+    "materialName": null,
+    "materialUrl": null
   },
   {
     "id": "ai",
@@ -56,7 +60,7 @@
     "overview": "Learn what AI tools can do, how they make guesses from patterns, and how to check their work against trusted sources before you trust an answer.",
     "level": "Beginner",
     "price": "$0",
-    "instructor": "Sam — JOI STEM Team",
+    "mentor": "Sam — JOI STEM Team",
     "meetLink": "https://meet.google.com/lookup/stemlab-ai",
     "requirements": [
       "A smartphone and an internet connection"
@@ -91,7 +95,9 @@
         "homework": "Write three sentences about honest and careful AI use."
       }
     ],
-    "source": "seed"
+    "source": "seed",
+    "materialName": null,
+    "materialUrl": null
   },
   {
     "id": "web",
@@ -103,7 +109,7 @@
     "overview": "Plan a simple page, build it with structure and style, test it on a phone and a computer, and keep improving it with feedback.",
     "level": "Beginner",
     "price": "$0",
-    "instructor": "Priya — JOI STEM Team",
+    "mentor": "Priya — JOI STEM Team",
     "meetLink": "https://meet.google.com/lookup/stemlab-web",
     "requirements": [
       "A smartphone and an internet connection",
@@ -139,7 +145,9 @@
         "homework": "Write three sentences about testing on a phone and a computer."
       }
     ],
-    "source": "seed"
+    "source": "seed",
+    "materialName": null,
+    "materialUrl": null
   },
   {
     "id": "data",
@@ -151,7 +159,7 @@
     "overview": "Learn to read charts, ask what a number leaves out, compare sources, and use evidence to make clearer everyday choices.",
     "level": "Beginner",
     "price": "$0",
-    "instructor": "Maya — JOI STEM Team",
+    "mentor": "Maya — JOI STEM Team",
     "meetLink": "https://meet.google.com/lookup/stemlab-data",
     "requirements": [
       "A smartphone and an internet connection"
@@ -186,7 +194,9 @@
         "homework": "Write three sentences about decisions from data."
       }
     ],
-    "source": "seed"
+    "source": "seed",
+    "materialName": null,
+    "materialUrl": null
   },
   {
     "id": "cyber",
@@ -198,7 +208,7 @@
     "overview": "Practice spotting urgent messages, strange links, and requests for private information — then build account habits that are harder to trick.",
     "level": "Beginner",
     "price": "$0",
-    "instructor": "Daniel — JOI STEM Team",
+    "mentor": "Daniel — JOI STEM Team",
     "meetLink": "https://meet.google.com/lookup/stemlab-cyber",
     "requirements": [
       "A smartphone and an internet connection"
@@ -233,7 +243,9 @@
         "homework": "Write three sentences about personal safety routines."
       }
     ],
-    "source": "seed"
+    "source": "seed",
+    "materialName": null,
+    "materialUrl": null
   },
   {
     "id": "robotics",
@@ -245,7 +257,7 @@
     "overview": "Explore sensors, step-by-step instructions, and the logic that helps machines notice the world and respond to it.",
     "level": "Beginner",
     "price": "$0",
-    "instructor": "Noor — JOI STEM Team",
+    "mentor": "Noor — JOI STEM Team",
     "meetLink": "https://meet.google.com/lookup/stemlab-robotics",
     "requirements": [
       "A smartphone and an internet connection",
@@ -281,6 +293,8 @@
         "homework": "Write three sentences about designing a simple robot task."
       }
     ],
-    "source": "seed"
+    "source": "seed",
+    "materialName": null,
+    "materialUrl": null
   }
-]
+];

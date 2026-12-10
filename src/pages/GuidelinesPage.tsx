@@ -32,7 +32,7 @@ export default function GuidelinesPage({ app }: { app: AppApi }) {
         <p className="mt-2 max-w-[720px] leading-relaxed text-[#0369A1]">{guidelineNote}</p>
         <p className="mt-4 text-sm font-extrabold text-[#0369A1]">{guidelineSignature}</p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <button onClick={() => (app.role === "instructor" ? app.go("instructor") : app.toast("Instructor tools need an approved instructor account.", "err"))} className="rounded-full bg-black px-5 py-2.5 text-sm font-bold text-white">Open instructor tools →</button>
+          <button onClick={() => (app.role === "mentor" ? app.go("mentor") : app.toast("Mentor tools need an approved technical mentor account.", "err"))} className="rounded-full bg-black px-5 py-2.5 text-sm font-bold text-white">Open mentor tools →</button>
           <button onClick={() => app.go("courses")} className="rounded-full border border-[#0369A1] bg-white px-5 py-2.5 text-sm font-bold text-[#0369A1]">See published courses</button>
         </div>
       </article>

@@ -1,0 +1,4 @@
+project_id = "stemlab"
+
+[functions.stemlab]
+verify_jwt = false

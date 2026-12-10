@@ -1,0 +1,254 @@
+import { createHandler } from "./app.ts";
+import type { Course, Role, Store, StoredUser, User, UserState } from "./types.ts";
+
+function assert(condition: unknown, message: string): void {
+  if (!condition) throw new Error(message);
+}
+
+class MemoryStore implements Store {
+  courses: Course[] = [];
+  users: StoredUser[] = [];
+  states = new Map<string, UserState>();
+
+  async listCourses() {
+    return this.courses;
+  }
+  async getCourse(id: string) {
+    return this.courses.find((course) => course.id === id) ?? null;
+  }
+  async createCourse(course: Course) {
+    this.courses = [course, ...this.courses];
+    return course;
+  }
+  async updateMeet(id: string, link: string) {
+    const course = await this.getCourse(id);
+    if (!course) return null;
+    course.meetLink = link;
+    return course;
+  }
+  async deleteCourse(id: string) {
+    if (!(await this.getCourse(id))) return false;
+    this.courses = this.courses.filter((course) => course.id !== id);
+    return true;
+  }
+  async createUser(name: string, email: string, passwordHash: string, role: Role) {
+    const user: StoredUser = { id: `user-${this.users.length + 1}`, name, email, role, passwordHash };
+    this.users.push(user);
+    return { id: user.id, name, email, role };
+  }
+  async getUser(id: string) {
+    const user = this.users.find((item) => item.id === id);
+    return user ? { id: user.id, name: user.name, email: user.email, role: user.role } : null;
+  }
+  async getCredentials(email: string) {
+    return this.users.find((user) => user.email === email) ?? null;
+  }
+  async emailExists(email: string) {
+    return this.users.some((user) => user.email === email);
+  }
+  async countUsers() {
+    return this.users.length;
+  }
+  async getState(userId: string) {
+    return this.states.get(userId) ?? { enrolled: [], progress: {} };
+  }
+  async enroll(userId: string, courseId: string) {
+    const state = await this.getState(userId);
+    this.states.set(userId, { ...state, enrolled: [...new Set([...state.enrolled, courseId])] });
+  }
+  async unenroll(userId: string, courseId: string) {
+    const state = await this.getState(userId);
+    this.states.set(userId, { ...state, enrolled: state.enrolled.filter((id) => id !== courseId) });
+  }
+  async setProgress(userId: string, courseId: string, completed: number) {
+    const state = await this.getState(userId);
+    this.states.set(userId, { ...state, progress: { ...state.progress, [courseId]: completed } });
+  }
+}
+
+const BASE = "https://demo.supabase.co/functions/v1/stemlab";
+
+function makeApp() {
+  const store = new MemoryStore();
+  const handler = createHandler({
+    store,
+    files: { save: async (name) => ({ name, url: `https://files.example/${name}` }) },
+    secret: "test-secret-that-is-long-enough-for-hmac",
+    inviteCode: "MENTOR-TEST",
+    allowedOrigins: ["*"],
+    storageKind: "memory",
+  });
+  return { store, handler };
+}
+
+function call(handler: (request: Request) => Promise<Response>, path: string, init: RequestInit = {}, token?: string) {
+  const headers = new Headers(init.headers);
+  if (typeof init.body === "string" || init.body === undefined) {
+    headers.set("content-type", "application/json");
+  }
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  return handler(new Request(`${BASE}${path}`, { ...init, headers }));
+}
+
+async function register(handler: (request: Request) => Promise<Response>, email: string, role: Role) {
+  const response = await call(handler, "/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({
+      name: role === "mentor" ? "Test Mentor" : "Test Learner",
+      email,
+      password: "password-123",
+      inviteCode: role === "mentor" ? "MENTOR-TEST" : "",
+    }),
+  });
+  const body = await response.json();
+  return { status: response.status, body };
+}
+
+Deno.test("learner can sign up and cannot publish", async () => {
+  const { handler } = makeApp();
+  const { status, body } = await register(handler, "learner@example.com", "learner");
+  assert(status === 201, `register learner returned ${status}`);
+  assert(body.user.role === "learner", "learner role is wrong");
+
+  const publish = await call(handler, "/api/courses", {
+    method: "POST",
+    body: JSON.stringify({ title: "Blocked Course", desc: "Learners cannot publish.", overview: "x".repeat(40), mentor: "Someone" }),
+  }, body.token);
+  assert(publish.status === 403, `learner publish returned ${publish.status}`);
+});
+
+Deno.test("mentor code is required", async () => {
+  const { handler } = makeApp();
+  const wrong = await call(handler, "/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ name: "Bad Mentor", email: "bad@example.com", password: "password-123", inviteCode: "NOPE" }),
+  });
+  assert(wrong.status === 403, `wrong code returned ${wrong.status}`);
+
+  const good = await register(handler, "mentor@example.com", "mentor");
+  assert(good.status === 201, `mentor register returned ${good.status}`);
+  assert(good.body.user.role === "mentor", "mentor role is wrong");
+});
+
+Deno.test("mentor publishes a course, learner enrolls and makes progress", async () => {
+  const { handler } = makeApp();
+  const mentor = await register(handler, "mentor@example.com", "mentor");
+  const learner = await register(handler, "learner@example.com", "learner");
+
+  const created = await call(handler, "/api/courses", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Water and Light",
+      category: "Science",
+      level: "Beginner",
+      desc: "Test water and light at home.",
+      overview: "Learners test water and light with simple tools and explain what they find.",
+      mentor: "Test Mentor",
+      meetLink: "https://meet.google.com/abc-defg-hij",
+      requirements: ["A smartphone"],
+      references: ["Test source"],
+      sessionTitles: ["First look", "Measure it"],
+    }),
+  }, mentor.body.token);
+  assert(created.status === 201, `mentor publish returned ${created.status}`);
+  const course = await created.json();
+  assert(course.sessions.length === 2, "sessions were not built");
+  assert(course.source === "uploaded", "source should be uploaded");
+
+  const enrolled = await call(handler, "/api/me/enrollments", {
+    method: "POST",
+    body: JSON.stringify({ courseId: course.id }),
+  }, learner.body.token);
+  assert(enrolled.status === 201, `enroll returned ${enrolled.status}`);
+
+  const progress = await call(handler, `/api/me/progress/${course.id}`, {
+    method: "PUT",
+    body: JSON.stringify({ completed: 1 }),
+  }, learner.body.token);
+  assert(progress.status === 200, `progress returned ${progress.status}`);
+
+  const state = await call(handler, "/api/me/state", {}, learner.body.token);
+  const stateBody = await state.json();
+  assert(stateBody.enrolled.includes(course.id), "enrollment missing");
+  assert(stateBody.progress[course.id] === 1, "progress missing");
+});
+
+Deno.test("publishing checks fields and Meet links", async () => {
+  const { handler } = makeApp();
+  const mentor = await register(handler, "mentor@example.com", "mentor");
+
+  const short = await call(handler, "/api/courses", {
+    method: "POST",
+    body: JSON.stringify({ title: "Tiny", desc: "short", overview: "short", mentor: "M" }),
+  }, mentor.body.token);
+  assert(short.status === 422, `short draft returned ${short.status}`);
+
+  const created = await call(handler, "/api/courses", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Sound Lab",
+      category: "Science",
+      desc: "Hear sound with simple tools.",
+      overview: "Learners test how sound moves through air, water and solid objects at home.",
+      mentor: "Test Mentor",
+    }),
+  }, mentor.body.token);
+  const course = await created.json();
+
+  const badMeet = await call(handler, `/api/courses/${course.id}/meet`, {
+    method: "PATCH",
+    body: JSON.stringify({ meetLink: "https://zoom.us/j/1" }),
+  }, mentor.body.token);
+  assert(badMeet.status === 422, `bad meet returned ${badMeet.status}`);
+
+  const goodMeet = await call(handler, `/api/courses/${course.id}/meet`, {
+    method: "PATCH",
+    body: JSON.stringify({ meetLink: "https://meet.google.com/xyz-abcd-efg" }),
+  }, mentor.body.token);
+  assert(goodMeet.status === 200, `good meet returned ${goodMeet.status}`);
+
+  const deleted = await call(handler, `/api/courses/${course.id}`, { method: "DELETE" }, mentor.body.token);
+  assert(deleted.status === 200, `delete returned ${deleted.status}`);
+});
+
+Deno.test("only a mentor can upload course material", async () => {
+  const { handler } = makeApp();
+  const mentor = await register(handler, "mentor@example.com", "mentor");
+  const learner = await register(handler, "learner@example.com", "learner");
+
+  const payload = new FormData();
+  payload.set("file", new File(["hello"], "notes.txt", { type: "text/plain" }));
+
+  const denied = await call(handler, "/api/materials", { method: "POST", body: payload }, learner.body.token);
+  assert(denied.status === 403, `learner upload returned ${denied.status}`);
+
+  const allowed = await call(handler, "/api/materials", { method: "POST", body: payload }, mentor.body.token);
+  assert(allowed.status === 201, `mentor upload returned ${allowed.status}`);
+});
+
+Deno.test("login rejects a wrong password and accepts the right one", async () => {
+  const { handler } = makeApp();
+  await register(handler, "learner@example.com", "learner");
+
+  const wrong = await call(handler, "/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com", password: "not-the-password" }),
+  });
+  assert(wrong.status === 401, `wrong password returned ${wrong.status}`);
+
+  const right = await call(handler, "/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com", password: "password-123" }),
+  });
+  assert(right.status === 200, `login returned ${right.status}`);
+  const body = await right.json();
+
+  const me = await call(handler, "/api/auth/me", {}, body.token);
+  assert(me.status === 200, `me returned ${me.status}`);
+
+  const anonymous = await call(handler, "/api/courses", {
+    method: "POST",
+    body: JSON.stringify({ title: "No Token Course", desc: "No token here at all.", overview: "x".repeat(40), mentor: "Nobody" }),
+  });
+  assert(anonymous.status === 401, `anonymous publish returned ${anonymous.status}`);
+});

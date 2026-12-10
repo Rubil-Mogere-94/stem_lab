@@ -1,67 +1,101 @@
 # Deploy STEMLAB
 
-Frontend: React (Vite) on Vercel.
-Backend: Python FastAPI with its own accounts, sessions and database.
-Files: Supabase Storage only. Supabase does not run the Python code.
+- Frontend: React (Vite) on Vercel.
+- API: Supabase Edge Function in TypeScript (Deno). No Python server.
+- Database: Turso.
+- Files: Supabase Storage.
 
-## 1. Supabase (files only)
+## 1. Turso database
+
+1. Make an account at https://app.turso.tech and create a database.
+2. Copy the database URL (`libsql://...`) and make an auth token.
+3. Keep both for step 2.
+
+The function creates the tables and six starter courses on the first request.
+
+## 2. Supabase
 
 1. Make a project at https://supabase.com/dashboard.
-2. Open **SQL Editor**, run `backend/supabase/schema.sql`.
-   This makes the public `course-materials` bucket.
-3. Copy the Project URL and the `service_role` key.
-4. Keep the service key on the server. It is used only to upload files.
-
-Accounts, courses, enrollment and progress stay in the API database.
-
-## 2. Python API on Render
-
-1. Put the folder in a GitHub repository.
-2. In Render, choose **New → Blueprint** and pick the repository. It reads `render.yaml`.
-3. Set these environment variables:
-   - `AUTH_SECRET` — a long random string (32+ characters)
-   - `INSTRUCTOR_INVITE_CODE` — the private code you give to teachers
-   - `INSTRUCTOR_EMAIL` and `INSTRUCTOR_PASSWORD` — the first instructor account
-   - `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`
-   - `ALLOWED_ORIGINS` — your Vercel URL, for example `https://stemlab.vercel.app`
-4. Deploy. Open `https://YOUR-API.onrender.com/api/health`.
-   It must return `{"status":"ok","storage":"supabase",...}`.
-
-The database is a SQLite file. On Render free tier the disk is temporary, so data
-resets when the service restarts. Add a persistent disk, or move to Postgres,
-before you use it with real learners.
-
-Local run:
+2. In the SQL Editor, run `supabase/storage.sql`. It makes the public
+   `course-materials` bucket.
+3. Link the local folder to the project:
 
 ```bash
-python3 -m venv backend/.venv
-backend/.venv/bin/pip install -r backend/requirements.txt
-AUTH_SECRET=dev-secret-change-me INSTRUCTOR_INVITE_CODE=JOI-TEACH \
-INSTRUCTOR_EMAIL=teacher@example.com INSTRUCTOR_PASSWORD=change-me-now \
-backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
 ```
 
-Without Supabase keys the API saves files in `backend/uploads`.
+4. Set the function secrets:
+
+```bash
+npx supabase secrets set \
+  AUTH_SECRET=YOUR_LONG_RANDOM_STRING \
+  MENTOR_INVITE_CODE=YOUR_MENTOR_CODE \
+  MENTOR_EMAIL=mentor@example.com \
+  MENTOR_PASSWORD=change-me-now \
+  TURSO_DATABASE_URL=libsql://YOUR_DB.turso.io \
+  TURSO_AUTH_TOKEN=YOUR_TURSO_TOKEN \
+  ALLOWED_ORIGINS=https://YOUR_APP.vercel.app
+```
+
+5. Deploy the function:
+
+```bash
+npx supabase functions deploy stemlab --no-verify-jwt
+```
+
+The API URL is `https://YOUR_PROJECT_REF.supabase.co/functions/v1/stemlab`.
+Check `.../api/health`. It must return `{"status":"ok","storage":"supabase"}`.
+
+Supabase adds `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the function.
+They are used to upload files. Do not put the service role key in the React app.
 
 ## 3. React app on Vercel
 
 1. Import the repository. Vercel uses `vercel.json` (build `npm run build`, output `dist`).
-2. Set `VITE_API_URL` to the Render URL.
+2. Set `VITE_API_URL` to the function URL from step 2.
 3. Deploy.
-4. Add the Vercel URL to `ALLOWED_ORIGINS` on Render, then redeploy the API.
+4. Add the Vercel URL to `ALLOWED_ORIGINS` on Supabase, then redeploy the function.
 
 Without `VITE_API_URL` the app shows a login screen with a demo button. Demo data
-stays in the browser and the account is a learner account.
+stays in the browser.
+
+## Local development
+
+Frontend:
+
+```bash
+npm install
+npm run dev
+```
+
+API (needs Docker for the Supabase CLI):
+
+```bash
+cp supabase/functions/.env.example supabase/functions/.env
+# fill the values, then:
+npx supabase functions serve stemlab --env-file supabase/functions/.env --no-verify-jwt
+```
+
+Set `VITE_API_URL=http://127.0.0.1:54321/functions/v1/stemlab` in `.env.local`.
+
+Tests and type check for the function:
+
+```bash
+npm run check:api
+npm run test:api
+```
 
 ## Accounts and roles
 
 - New accounts are learners.
-- A teacher becomes an instructor only with the invite code.
-- The API checks the signed token on every write route. A learner token gets 403.
-- Passwords are hashed with PBKDF2-SHA256 and a random salt. The API never stores plain text.
+- Only people with the invite code get a technical mentor account.
+- The function checks the signed token on every write route. A learner token gets 403.
+- Passwords are hashed with PBKDF2-SHA256 and a random salt.
 
 ## Limits to know
 
-- There is no password reset email yet. Add an email service before real use.
+- There is no password reset email yet.
 - The token sits in browser storage. Keep the app free of unknown scripts.
-- Rate limiting on the login route is not added yet.
+- Login rate limiting is not added yet.
+- Edge Functions have a short cold start. Turso free tier gives 5 GB storage.
