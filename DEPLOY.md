@@ -137,5 +137,15 @@ That sender writes only to the email of your own Resend account.
 ## Limits to know
 
 - The token sits in browser storage. Keep the app free of unknown scripts.
-- Login and reset requests have no rate limit yet. A public site can get spam requests.
+- "Forgot password" has no rate limit yet. A public site can get spam requests there.
+
+## Login limits
+
+The API keeps counters in the `rate_limits` table, so all function instances share them.
+
+- Wrong password: 8 tries for one email in 15 minutes. A good login clears the count.
+- Wrong password: 25 tries from one IP in 15 minutes.
+- New accounts: 10 from one IP in one hour.
+- The API answers 429 with a short message. The login screen shows that message.
+- The IP comes from `x-forwarded-for`. Change the numbers in `app.ts` if they are too tight.
 - Edge Functions have a short cold start. Turso free tier gives 5 GB storage.

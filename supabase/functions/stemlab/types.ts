@@ -73,6 +73,10 @@ export interface Store {
   saveReset(userId: string, tokenHash: string, expiresAt: string): Promise<void>;
   consumeReset(tokenHash: string): Promise<string | null>;
 
+  hits(bucket: string, windowMs: number): Promise<number>;
+  recordHit(bucket: string, windowMs: number): Promise<number>;
+  clearHits(bucket: string): Promise<void>;
+
   getState(userId: string): Promise<UserState>;
   enroll(userId: string, courseId: string): Promise<void>;
   unenroll(userId: string, courseId: string): Promise<void>;

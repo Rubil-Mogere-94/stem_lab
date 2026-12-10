@@ -65,6 +65,24 @@ class MemoryStore implements Store {
     item.used = true;
     return item.userId;
   }
+  limits = new Map<string, { hits: number; started: number }>();
+  async hits(bucket: string, windowMs: number) {
+    const item = this.limits.get(bucket);
+    if (!item) return 0;
+    return Date.now() - item.started > windowMs ? 0 : item.hits;
+  }
+  async recordHit(bucket: string, windowMs: number) {
+    const current = await this.hits(bucket, windowMs);
+    if (current === 0) {
+      this.limits.set(bucket, { hits: 1, started: Date.now() });
+      return 1;
+    }
+    this.limits.set(bucket, { hits: current + 1, started: this.limits.get(bucket)!.started });
+    return current + 1;
+  }
+  async clearHits(bucket: string) {
+    this.limits.delete(bucket);
+  }
   async getState(userId: string) {
     return this.states.get(userId) ?? { enrolled: [], progress: {} };
   }
@@ -364,6 +382,70 @@ Deno.test("forgot answers the same for an unknown email and sends nothing", asyn
     body: JSON.stringify({ email: "not-an-email" }),
   });
   assert(bad.status === 422, `bad email returned ${bad.status}`);
+});
+
+Deno.test("login stops after too many wrong passwords", async () => {
+  const { handler } = makeApp();
+  await register(handler, "learner@example.com", "learner");
+
+  for (let index = 0; index < 8; index += 1) {
+    const wrong = await call(handler, "/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "learner@example.com", password: `wrong-${index}` }),
+    });
+    assert(wrong.status === 401, `wrong try ${index} returned ${wrong.status}`);
+  }
+
+  const blocked = await call(handler, "/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com", password: "password-123" }),
+  });
+  assert(blocked.status === 429, `the right password was not blocked: ${blocked.status}`);
+});
+
+Deno.test("a good login clears the wrong password count", async () => {
+  const { handler } = makeApp();
+  await register(handler, "learner@example.com", "learner");
+
+  for (let index = 0; index < 3; index += 1) {
+    await call(handler, "/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "learner@example.com", password: "wrong-one" }),
+    });
+  }
+  const good = await call(handler, "/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com", password: "password-123" }),
+  });
+  assert(good.status === 200, `good login returned ${good.status}`);
+
+  for (let index = 0; index < 5; index += 1) {
+    const wrong = await call(handler, "/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "learner@example.com", password: "wrong-two" }),
+    });
+    assert(wrong.status === 401, `try ${index} after the good login returned ${wrong.status}`);
+  }
+});
+
+Deno.test("register stops after too many accounts from one network", async () => {
+  const { handler } = makeApp();
+  const headers = { "x-forwarded-for": "203.0.113.9" };
+  let last = 0;
+  for (let index = 0; index < 11; index += 1) {
+    const response = await call(handler, "/api/auth/register", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        name: `Learner ${index}`,
+        email: `learner${index}@example.com`,
+        password: "password-123",
+      }),
+    });
+    last = response.status;
+    if (index < 10) assert(last === 201, `account ${index} returned ${last}`);
+  }
+  assert(last === 429, `the eleventh account returned ${last}`);
 });
 
 Deno.test("reset refuses a short password", async () => {

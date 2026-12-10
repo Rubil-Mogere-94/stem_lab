@@ -45,6 +45,11 @@ const SCHEMA = [
     created_at text not null default current_timestamp,
     primary key (user_id, course_id)
   )`,
+  `create table if not exists rate_limits (
+    bucket text primary key,
+    hits integer not null default 0,
+    window_started text not null
+  )`,
   `create table if not exists password_resets (
     token_hash text primary key,
     user_id text not null,
@@ -266,6 +271,38 @@ export class TursoStore implements Store {
     if (Date.parse(String(row.expires_at)) < Date.now()) return null;
     await this.#db.execute("update password_resets set used = 1 where token_hash = ?", [tokenHash]);
     return String(row.user_id);
+  }
+
+  async hits(bucket: string, windowMs: number): Promise<number> {
+    await this.#ensureReady();
+    const result = await this.#db.execute(
+      "select hits, window_started from rate_limits where bucket = ? limit 1",
+      [bucket]
+    );
+    if (!result.rows.length) return 0;
+    const row = result.rows[0];
+    if (Date.now() - Date.parse(String(row.window_started)) > windowMs) return 0;
+    return Number(row.hits ?? 0);
+  }
+
+  async recordHit(bucket: string, windowMs: number): Promise<number> {
+    const current = await this.hits(bucket, windowMs);
+    const started = new Date().toISOString();
+    if (current === 0) {
+      await this.#db.execute(
+        `insert into rate_limits (bucket, hits, window_started) values (?,?,?)
+         on conflict(bucket) do update set hits = 1, window_started = excluded.window_started`,
+        [bucket, 1, started]
+      );
+      return 1;
+    }
+    await this.#db.execute("update rate_limits set hits = hits + 1 where bucket = ?", [bucket]);
+    return current + 1;
+  }
+
+  async clearHits(bucket: string): Promise<void> {
+    await this.#ensureReady();
+    await this.#db.execute("delete from rate_limits where bucket = ?", [bucket]);
   }
 
   async getState(userId: string): Promise<UserState> {

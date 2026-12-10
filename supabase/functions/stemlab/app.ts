@@ -6,6 +6,13 @@ import type { FileStore, Role, Store, User } from "./types.ts";
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
 const MAX_UPLOAD = 8 * 1024 * 1024;
 const RESET_TTL_MS = 30 * 60 * 1000;
+
+// Simple limits for a short time window. Counters live in the database.
+const QUARTER_HOUR_MS = 15 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const LOGIN_EMAIL_MAX = 8;
+const LOGIN_IP_MAX = 25;
+const REGISTER_IP_MAX = 10;
 const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt"];
 
 export class HttpError extends Error {
@@ -55,6 +62,12 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
     status,
     headers: { "content-type": "application/json; charset=utf-8", ...headers },
   });
+}
+
+function clientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for") ?? "";
+  const first = forwarded.split(",")[0].trim();
+  return first || (request.headers.get("cf-connecting-ip") ?? "").trim();
 }
 
 async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -121,6 +134,14 @@ async function route(request: Request, deps: AppDeps, cors: Record<string, strin
     const password = String(body.password ?? "");
     const invite = String(body.inviteCode ?? "").trim();
 
+    const ip = clientIp(request);
+    if (ip) {
+      const count = await deps.store.recordHit(`register-ip:${ip}`, HOUR_MS);
+      if (count > REGISTER_IP_MAX) {
+        throw new HttpError(429, "Too many new accounts from this network. Try again later.");
+      }
+    }
+
     if (name.length < 2) throw new HttpError(422, "Add your name.");
     if (!EMAIL_RE.test(email)) throw new HttpError(422, "Add a valid email address.");
     if (password.length < 8) throw new HttpError(422, "Use a password with at least 8 characters.");
@@ -144,10 +165,23 @@ async function route(request: Request, deps: AppDeps, cors: Record<string, strin
     const body = await readBody(request);
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
+    const ip = clientIp(request);
+    const emailKey = `login-email:${email}`;
+    const ipKey = `login-ip:${ip}`;
+    if (await deps.store.hits(emailKey, QUARTER_HOUR_MS) >= LOGIN_EMAIL_MAX) {
+      throw new HttpError(429, "Too many wrong passwords. Wait 15 minutes or reset your password.");
+    }
+    if (ip && (await deps.store.hits(ipKey, QUARTER_HOUR_MS) >= LOGIN_IP_MAX)) {
+      throw new HttpError(429, "Too many tries from this network. Wait 15 minutes.");
+    }
+
     const stored = await deps.store.getCredentials(email);
     if (!stored || !(await verifyPassword(password, stored.passwordHash))) {
+      await deps.store.recordHit(emailKey, QUARTER_HOUR_MS);
+      if (ip) await deps.store.recordHit(ipKey, QUARTER_HOUR_MS);
       throw new HttpError(401, "Wrong email or password.");
     }
+    await deps.store.clearHits(emailKey);
     const user: User = {
       id: stored.id,
       name: stored.name,
