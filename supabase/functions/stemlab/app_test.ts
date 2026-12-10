@@ -1,5 +1,6 @@
 import { createHandler } from "./app.ts";
-import type { Course, Role, Store, StoredUser, User, UserState } from "./types.ts";
+import type { Mail, MailMessage } from "./mail.ts";
+import type { Course, Role, Store, StoredUser, UserState } from "./types.ts";
 
 function assert(condition: unknown, message: string): void {
   if (!condition) throw new Error(message);
@@ -49,6 +50,21 @@ class MemoryStore implements Store {
   async countUsers() {
     return this.users.length;
   }
+  async setPassword(userId: string, passwordHash: string) {
+    const user = this.users.find((item) => item.id === userId);
+    if (user) user.passwordHash = passwordHash;
+  }
+  resets = new Map<string, { userId: string; expiresAt: string; used: boolean }>();
+  async saveReset(userId: string, tokenHash: string, expiresAt: string) {
+    for (const [hash, item] of this.resets) if (item.userId === userId) this.resets.delete(hash);
+    this.resets.set(tokenHash, { userId, expiresAt, used: false });
+  }
+  async consumeReset(tokenHash: string) {
+    const item = this.resets.get(tokenHash);
+    if (!item || item.used || Date.parse(item.expiresAt) < Date.now()) return null;
+    item.used = true;
+    return item.userId;
+  }
   async getState(userId: string) {
     return this.states.get(userId) ?? { enrolled: [], progress: {} };
   }
@@ -67,9 +83,19 @@ class MemoryStore implements Store {
 }
 
 const BASE = "https://demo.supabase.co/functions/v1/stemlab";
+const APP_URL = "https://stem-lab-rouge.vercel.app";
+
+class MemoryMail implements Mail {
+  sent: MailMessage[] = [];
+  async send(message: MailMessage) {
+    this.sent.push(message);
+    return true;
+  }
+}
 
 function makeApp() {
   const store = new MemoryStore();
+  const mail = new MemoryMail();
   const handler = createHandler({
     store,
     files: { save: async (name) => ({ name, url: `https://files.example/${name}` }) },
@@ -77,8 +103,16 @@ function makeApp() {
     inviteCode: "MENTOR-TEST",
     allowedOrigins: ["*"],
     storageKind: "memory",
+    mail,
+    appUrl: APP_URL,
   });
-  return { store, handler };
+  return { store, handler, mail };
+}
+
+function resetToken(mail: MemoryMail): string {
+  const text = mail.sent[0]?.text ?? "";
+  const match = text.match(/\/reset\?token=([a-z0-9]+)/i);
+  return match ? match[1] : "";
 }
 
 function call(handler: (request: Request) => Promise<Response>, path: string, init: RequestInit = {}, token?: string) {
@@ -251,4 +285,105 @@ Deno.test("login rejects a wrong password and accepts the right one", async () =
     body: JSON.stringify({ title: "No Token Course", desc: "No token here at all.", overview: "x".repeat(40), mentor: "Nobody" }),
   });
   assert(anonymous.status === 401, `anonymous publish returned ${anonymous.status}`);
+});
+
+Deno.test("forgot sends a link and reset changes the password", async () => {
+  const { handler, mail } = makeApp();
+  await register(handler, "learner@example.com", "learner");
+
+  const forgot = await call(handler, "/api/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com" }),
+  });
+  assert(forgot.status === 200, `forgot returned ${forgot.status}`);
+  assert(mail.sent.length === 1, "no reset email was sent");
+  assert(mail.sent[0].to === "learner@example.com", "email went to the wrong address");
+
+  const token = resetToken(mail);
+  assert(token.length > 20, "the link has no token");
+  assert(mail.sent[0].text.includes(`${APP_URL}/reset?token=`), "the link points at the wrong site");
+
+  const reset = await call(handler, "/api/auth/reset", {
+    method: "POST",
+    body: JSON.stringify({ token, password: "new-password-456" }),
+  });
+  assert(reset.status === 200, `reset returned ${reset.status}`);
+
+  const oldLogin = await call(handler, "/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com", password: "password-123" }),
+  });
+  assert(oldLogin.status === 401, `old password still works: ${oldLogin.status}`);
+
+  const newLogin = await call(handler, "/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com", password: "new-password-456" }),
+  });
+  assert(newLogin.status === 200, `new password rejected: ${newLogin.status}`);
+});
+
+Deno.test("a reset link works only one time", async () => {
+  const { handler, mail } = makeApp();
+  await register(handler, "learner@example.com", "learner");
+  await call(handler, "/api/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com" }),
+  });
+  const token = resetToken(mail);
+
+  const first = await call(handler, "/api/auth/reset", {
+    method: "POST",
+    body: JSON.stringify({ token, password: "first-password" }),
+  });
+  assert(first.status === 200, `first reset returned ${first.status}`);
+
+  const second = await call(handler, "/api/auth/reset", {
+    method: "POST",
+    body: JSON.stringify({ token, password: "second-password" }),
+  });
+  assert(second.status === 400, `reused link returned ${second.status}`);
+
+  const unknown = await call(handler, "/api/auth/reset", {
+    method: "POST",
+    body: JSON.stringify({ token: "a".repeat(64), password: "second-password" }),
+  });
+  assert(unknown.status === 400, `made up link returned ${unknown.status}`);
+});
+
+Deno.test("forgot answers the same for an unknown email and sends nothing", async () => {
+  const { handler, mail } = makeApp();
+  const response = await call(handler, "/api/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email: "nobody@example.com" }),
+  });
+  assert(response.status === 200, `unknown email returned ${response.status}`);
+  assert(mail.sent.length === 0, "an email was sent to an unknown address");
+
+  const bad = await call(handler, "/api/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email: "not-an-email" }),
+  });
+  assert(bad.status === 422, `bad email returned ${bad.status}`);
+});
+
+Deno.test("reset refuses a short password", async () => {
+  const { handler, mail } = makeApp();
+  await register(handler, "learner@example.com", "learner");
+  await call(handler, "/api/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com" }),
+  });
+  const token = resetToken(mail);
+
+  const short = await call(handler, "/api/auth/reset", {
+    method: "POST",
+    body: JSON.stringify({ token, password: "short" }),
+  });
+  assert(short.status === 422, `short password returned ${short.status}`);
+
+  const good = await call(handler, "/api/auth/reset", {
+    method: "POST",
+    body: JSON.stringify({ token, password: "long-enough-pass" }),
+  });
+  assert(good.status === 200, `the link stopped working after a short try: ${good.status}`);
 });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, apiEnabled, type AuthResult } from "../lib/api";
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "reset";
 
 export default function AuthPage({
   onAuth,
@@ -16,26 +16,41 @@ export default function AuthPage({
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [error, setError] = useState("");
+  const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
 
   const switchMode = (next: Mode) => {
     setMode(next);
     setError("");
+    setSent("");
   };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+    setSent("");
     if (!apiEnabled) {
       setError("No backend URL is set. Use demo mode below.");
       return;
     }
-    if (mode === "register" && name.trim().length < 2) {
-      setError("Add your name.");
-      return;
-    }
     if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(email.trim())) {
       setError("Add a valid email address.");
+      return;
+    }
+    if (mode === "reset") {
+      setBusy(true);
+      try {
+        const result = await api.forgotPassword(email.trim());
+        setSent(result.message);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not send the link. Try again.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (mode === "register" && name.trim().length < 2) {
+      setError("Add your name.");
       return;
     }
     if (password.length < 8) {
@@ -90,8 +105,16 @@ export default function AuthPage({
             ))}
           </div>
 
-          <h2 className="font-serif-premium mt-5 text-2xl font-bold">{mode === "login" ? "Welcome back" : "Join STEMLAB"}</h2>
-          <p className="mt-1 text-sm text-[#475569]">{mode === "login" ? "Use your account to keep your progress." : "Learners join free. Technical mentors use the JOI code."}</p>
+          <h2 className="font-serif-premium mt-5 text-2xl font-bold">
+            {mode === "login" ? "Welcome back" : mode === "register" ? "Join STEMLAB" : "Reset your password"}
+          </h2>
+          <p className="mt-1 text-sm text-[#475569]">
+            {mode === "login"
+              ? "Use your account to keep your progress."
+              : mode === "register"
+                ? "Learners join free. Technical mentors use the JOI code."
+                : "We send a link to your email. The link works once and ends in 30 minutes."}
+          </p>
 
           <form onSubmit={submit} noValidate className="mt-4">
             {mode === "register" && (
@@ -104,10 +127,17 @@ export default function AuthPage({
               Email
               <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" placeholder="you@example.com" className={field} />
             </label>
-            <label className="mt-3 block text-sm font-bold">
-              Password
-              <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="At least 8 characters" className={field} />
-            </label>
+            {mode !== "reset" && (
+              <label className="mt-3 block text-sm font-bold">
+                Password
+                <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="At least 8 characters" className={field} />
+              </label>
+            )}
+            {mode === "login" && (
+              <button type="button" onClick={() => switchMode("reset")} className="mt-2 text-xs font-bold text-[#0369A1] underline underline-offset-4">
+                Forgot your password?
+              </button>
+            )}
             {mode === "register" && (
               <label className="mt-3 block text-sm font-bold">
                 Technical mentor code
@@ -117,10 +147,17 @@ export default function AuthPage({
             )}
 
             {error && <p className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-sm font-bold text-[#B91C1C]" role="alert">{error}</p>}
+            {sent && <p className="mt-3 rounded-xl bg-[#F0FDF4] px-3 py-2 text-sm font-bold text-[#15803D]" role="status">{sent} Check your inbox and your spam folder.</p>}
 
             <button type="submit" disabled={busy} className="mt-4 w-full rounded-full bg-black px-5 py-3 text-sm font-bold text-white disabled:opacity-60">
-              {busy ? "Please wait…" : mode === "login" ? "Log in →" : "Create account →"}
+              {busy ? "Please wait…" : mode === "login" ? "Log in →" : mode === "register" ? "Create account →" : "Send reset link →"}
             </button>
+
+            {mode === "reset" && (
+              <button type="button" onClick={() => switchMode("login")} className="mt-3 w-full rounded-full border border-[#DCEEFF] px-5 py-3 text-sm font-bold text-[#0369A1]">
+                Back to log in
+              </button>
+            )}
           </form>
 
           <p className="mt-3 text-center text-xs font-semibold text-[#475569]">Your password is checked by the STEMLAB API, not in the browser.</p>

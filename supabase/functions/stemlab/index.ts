@@ -1,4 +1,5 @@
 import { createHandler, ensureBootstrapMentor } from "./app.ts";
+import { MissingMail, ResendMail } from "./mail.ts";
 import { SupabaseFiles, MissingFiles } from "./storage.ts";
 import { TursoStore } from "./store.ts";
 
@@ -41,6 +42,12 @@ const allowedOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+const resendKey = Deno.env.get("RESEND_API_KEY")?.trim() ?? "";
+if (!resendKey) console.warn("RESEND_API_KEY is not set. Password reset emails will not be sent.");
+const mail = resendKey
+  ? new ResendMail(resendKey, Deno.env.get("RESEND_FROM")?.trim() || "STEMLAB <onboarding@resend.dev>")
+  : new MissingMail();
+
 Deno.serve(
   createHandler({
     store,
@@ -49,5 +56,7 @@ Deno.serve(
     inviteCode: Deno.env.get("MENTOR_INVITE_CODE")?.trim() ?? "",
     allowedOrigins,
     storageKind: files instanceof SupabaseFiles ? "supabase" : "missing",
+    mail,
+    appUrl: Deno.env.get("APP_URL")?.trim() ?? "",
   })
 );

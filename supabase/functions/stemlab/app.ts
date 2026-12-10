@@ -1,9 +1,11 @@
-import { hashPassword, signToken, verifyPassword, verifyToken } from "./auth.ts";
+import { hashPassword, sha256Hex, signToken, verifyPassword, verifyToken } from "./auth.ts";
 import { buildCourse, isMeetLink, readDraft } from "./courses.ts";
+import type { Mail } from "./mail.ts";
 import type { FileStore, Role, Store, User } from "./types.ts";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
 const MAX_UPLOAD = 8 * 1024 * 1024;
+const RESET_TTL_MS = 30 * 60 * 1000;
 const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt"];
 
 export class HttpError extends Error {
@@ -22,6 +24,8 @@ export type AppDeps = {
   allowedOrigins?: string[];
   storageKind?: string;
   tokenTtlSeconds?: number;
+  mail?: Mail;
+  appUrl?: string;
 };
 
 function sameSecret(a: string, b: string): boolean {
@@ -154,6 +158,43 @@ async function route(request: Request, deps: AppDeps, cors: Record<string, strin
     return json({ token: await token(user), user }, 200, cors);
   }
 
+  if (method === "POST" && path === "/api/auth/forgot") {
+    const body = await readBody(request);
+    const email = String(body.email ?? "").trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) throw new HttpError(422, "Add a valid email address.");
+
+    // The answer is always the same, so nobody can test which emails have an account.
+    const reply = { sent: true, message: "If that email has an account, we sent a reset link." };
+    const stored = await deps.store.getCredentials(email);
+    if (!stored || !deps.mail) return json(reply, 200, cors);
+
+    const rawToken = `${crypto.randomUUID().replace(/-/g, "")}${crypto.randomUUID().replace(/-/g, "")}`;
+    await deps.store.saveReset(stored.id, await sha256Hex(rawToken), new Date(Date.now() + RESET_TTL_MS).toISOString());
+
+    const link = `${baseUrl(deps)}/reset?token=${rawToken}`;
+    const sent = await deps.mail.send({
+      to: stored.email,
+      subject: "Reset your STEMLAB password",
+      text: `Hello ${stored.name},\n\nUse this link to set a new STEMLAB password:\n${link}\n\nThe link works once and ends in 30 minutes. If you did not ask for it, ignore this email.\n`,
+      html: `<p>Hello ${escapeHtml(stored.name)},</p><p>Use this link to set a new STEMLAB password:</p><p><a href="${link}">Set a new password</a></p><p>The link works once and ends in 30 minutes. If you did not ask for it, ignore this email.</p>`,
+    });
+    if (!sent) console.warn("The reset email was not sent.");
+    return json(reply, 200, cors);
+  }
+
+  if (method === "POST" && path === "/api/auth/reset") {
+    const body = await readBody(request);
+    const rawToken = String(body.token ?? "").trim();
+    const password = String(body.password ?? "");
+    if (!rawToken) throw new HttpError(400, "Open the link from your email again.");
+    if (password.length < 8) throw new HttpError(422, "Use a password with at least 8 characters.");
+
+    const userId = await deps.store.consumeReset(await sha256Hex(rawToken));
+    if (!userId) throw new HttpError(400, "This link is not valid or it ended. Ask for a new one.");
+    await deps.store.setPassword(userId, await hashPassword(password));
+    return json({ reset: true }, 200, cors);
+  }
+
   if (method === "GET" && path === "/api/auth/me") {
     return json(await requireUser(request, deps), 200, cors);
   }
@@ -253,6 +294,21 @@ async function route(request: Request, deps: AppDeps, cors: Record<string, strin
   }
 
   throw new HttpError(404, "Route not found.");
+}
+
+function baseUrl(deps: AppDeps): string {
+  const fromEnv = (deps.appUrl ?? "").trim().replace(/\/+$/, "");
+  if (fromEnv) return fromEnv;
+  const origin = (deps.allowedOrigins ?? []).find((item) => item.startsWith("http"));
+  return (origin ?? "").replace(/\/+$/, "");
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 export async function ensureBootstrapMentor(

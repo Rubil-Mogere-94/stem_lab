@@ -52,6 +52,11 @@ export async function hashPassword(password: string): Promise<string> {
   return `pbkdf2_sha256$${ITERATIONS}$${toHex(salt)}$${digest}`;
 }
 
+export async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  return toHex(new Uint8Array(digest));
+}
+
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const parts = stored.split("$");
   if (parts.length !== 4 || parts[0] !== "pbkdf2_sha256") return false;

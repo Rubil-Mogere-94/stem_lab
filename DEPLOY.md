@@ -43,8 +43,14 @@ npx supabase secrets set \
   MENTOR_PASSWORD=change-me-now \
   TURSO_DATABASE_URL=libsql://YOUR_DB.turso.io \
   TURSO_AUTH_TOKEN=YOUR_TURSO_TOKEN \
-  ALLOWED_ORIGINS=https://YOUR_APP.vercel.app
+  ALLOWED_ORIGINS=https://YOUR_APP.vercel.app \
+  APP_URL=https://YOUR_APP.vercel.app \
+  RESEND_API_KEY=re_xxxxxxxx \
+  RESEND_FROM="STEMLAB <reset@yourdomain.com>"
 ```
+
+`APP_URL` is the site the reset link points at. `RESEND_FROM` must use a domain you
+checked in Resend. Without `RESEND_API_KEY`, the reset endpoint answers but sends no email.
 
 5. Deploy the function:
 
@@ -97,6 +103,30 @@ npm run check:api
 npm run test:api
 ```
 
+## Password reset
+
+1. The learner clicks "Forgot your password?" on the login screen.
+2. The API makes a one-time token and sends a link: `https://YOUR_APP/reset?token=...`.
+3. The link opens a page that asks for a new password. The link works once, for 30 minutes.
+4. The answer is always the same, so nobody can test which emails have an account.
+
+The database stores only a SHA-256 hash of the token. A new request deletes the old link.
+
+### Email setup for the reset flow
+
+1. Make an account at https://resend.com and add your domain under Domains.
+   Add the DNS records that Resend shows, then wait for "Verified".
+2. Make an API key under https://resend.com/api-keys. Copy it once.
+3. Set the key and the sender on Supabase (see step 2.4), then deploy the function again:
+
+```bash
+npx supabase secrets set RESEND_API_KEY=re_xxxxxxxx "RESEND_FROM=STEMLAB <reset@yourdomain.com>" --yes
+npx supabase functions deploy stemlab --no-verify-jwt --yes --use-api
+```
+
+No domain yet? Use `RESEND_FROM="STEMLAB <onboarding@resend.dev>"` for a test.
+That sender writes only to the email of your own Resend account.
+
 ## Accounts and roles
 
 - New accounts are learners.
@@ -106,7 +136,6 @@ npm run test:api
 
 ## Limits to know
 
-- There is no password reset email yet.
 - The token sits in browser storage. Keep the app free of unknown scripts.
-- Login rate limiting is not added yet.
+- Login and reset requests have no rate limit yet. A public site can get spam requests.
 - Edge Functions have a short cold start. Turso free tier gives 5 GB storage.

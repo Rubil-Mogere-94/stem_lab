@@ -58,6 +58,10 @@ export const api = {
     request<AuthResult>("/api/auth/register", json("POST", { name, email, password, inviteCode })),
   login: (email: string, password: string) => request<AuthResult>("/api/auth/login", json("POST", { email, password })),
   me: () => request<User>("/api/auth/me"),
+  forgotPassword: (email: string) =>
+    request<{ sent: boolean; message: string }>("/api/auth/forgot", json("POST", { email })),
+  resetPassword: (token: string, password: string) =>
+    request<{ reset: boolean }>("/api/auth/reset", json("POST", { token, password })),
 
   getCourses: () => request<Course[]>("/api/courses"),
   getState: () => request<UserState>("/api/me/state"),

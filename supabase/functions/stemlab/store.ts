@@ -45,6 +45,13 @@ const SCHEMA = [
     created_at text not null default current_timestamp,
     primary key (user_id, course_id)
   )`,
+  `create table if not exists password_resets (
+    token_hash text primary key,
+    user_id text not null,
+    expires_at text not null,
+    used integer not null default 0,
+    created_at text not null default current_timestamp
+  )`,
   `create table if not exists progress (
     user_id text not null,
     course_id text not null,
@@ -230,6 +237,35 @@ export class TursoStore implements Store {
     await this.#ensureReady();
     const result = await this.#db.execute("select count(*) as total from users");
     return Number(result.rows[0]?.total ?? 0);
+  }
+
+  async setPassword(userId: string, passwordHash: string): Promise<void> {
+    await this.#ensureReady();
+    await this.#db.execute("update users set password_hash = ? where id = ?", [passwordHash, userId]);
+  }
+
+  async saveReset(userId: string, tokenHash: string, expiresAt: string): Promise<void> {
+    await this.#ensureReady();
+    // Only the newest link works.
+    await this.#db.execute("delete from password_resets where user_id = ?", [userId]);
+    await this.#db.execute(
+      "insert into password_resets (token_hash, user_id, expires_at) values (?,?,?)",
+      [tokenHash, userId, expiresAt]
+    );
+  }
+
+  async consumeReset(tokenHash: string): Promise<string | null> {
+    await this.#ensureReady();
+    const result = await this.#db.execute(
+      "select user_id, expires_at, used from password_resets where token_hash = ? limit 1",
+      [tokenHash]
+    );
+    if (!result.rows.length) return null;
+    const row = result.rows[0];
+    if (Number(row.used) === 1) return null;
+    if (Date.parse(String(row.expires_at)) < Date.now()) return null;
+    await this.#db.execute("update password_resets set used = 1 where token_hash = ?", [tokenHash]);
+    return String(row.user_id);
   }
 
   async getState(userId: string): Promise<UserState> {

@@ -69,6 +69,9 @@ export interface Store {
   getCredentials(email: string): Promise<StoredUser | null>;
   emailExists(email: string): Promise<boolean>;
   countUsers(): Promise<number>;
+  setPassword(userId: string, passwordHash: string): Promise<void>;
+  saveReset(userId: string, tokenHash: string, expiresAt: string): Promise<void>;
+  consumeReset(tokenHash: string): Promise<string | null>;
 
   getState(userId: string): Promise<UserState>;
   enroll(userId: string, courseId: string): Promise<void>;

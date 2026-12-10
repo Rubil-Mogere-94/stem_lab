@@ -13,6 +13,7 @@ import PathsPage from "./pages/PathsPage";
 import DashboardPage from "./pages/DashboardPage";
 import GuidelinesPage from "./pages/GuidelinesPage";
 import MentorPage from "./pages/MentorPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 const KEYS = {
   courses: "stemlab.courses",
@@ -36,6 +37,8 @@ export default function App() {
   const [progress, setProgress] = useState<Record<string, number>>(() => load<Record<string, number>>(KEYS.progress, {}));
   const [homeworkDone, setHomeworkDone] = useState<string[]>(() => load<string[]>(KEYS.homework, []));
   const [selectedCourseId, setSelectedCourseId] = useState("tech");
+  // The password reset link looks like /reset?token=...
+  const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("token") ?? "");
   const [toastState, setToastState] = useState<{ text: string; kind: ToastKind; id: number } | null>(null);
 
   useEffect(() => save(KEYS.courses, courses), [courses]);
@@ -244,6 +247,10 @@ export default function App() {
     toast("Course deleted from the catalogue.");
     if (apiEnabled) backendApi.deleteCourse(id).catch((error: Error) => toast(error.message, "err"));
   };
+
+  if (resetToken) {
+    return <ResetPasswordPage token={resetToken} />;
+  }
 
   if (booting) {
     return (
