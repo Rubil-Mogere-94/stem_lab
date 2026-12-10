@@ -16,8 +16,8 @@ The function creates the tables and six starter courses on the first request.
 ## 2. Supabase
 
 1. Make a project at https://supabase.com/dashboard.
-2. In the SQL Editor, run `supabase/storage.sql`. It makes the public
-   `course-materials` bucket.
+2. The function makes the public `course-materials` bucket on its first start.
+   To make it yourself, run `supabase/storage.sql` in the SQL Editor.
 3. Link the local folder to the project:
 
 ```bash

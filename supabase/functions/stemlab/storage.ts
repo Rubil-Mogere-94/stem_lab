@@ -16,6 +16,23 @@ export class SupabaseFiles implements FileStore {
     this.#bucket = bucket;
   }
 
+  /** Make the public bucket when it is missing. Safe to call on every start. */
+  async ensureBucket(): Promise<boolean> {
+    const response = await fetch(`${this.#url}/storage/v1/bucket`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.#key}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ id: this.#bucket, name: this.#bucket, public: true }),
+    });
+    if (response.ok) return true;
+    const detail = await response.text();
+    if (/already exists|duplicate/i.test(detail)) return true;
+    console.warn("Bucket check failed", response.status, detail.slice(0, 160));
+    return false;
+  }
+
   async save(filename: string, data: ArrayBuffer, contentType: string) {
     const name = safeName(filename);
     const response = await fetch(`${this.#url}/storage/v1/object/${this.#bucket}/${name}`, {

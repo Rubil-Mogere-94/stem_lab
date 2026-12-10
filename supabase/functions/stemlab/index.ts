@@ -27,6 +27,15 @@ try {
   console.error("Mentor bootstrap skipped", error);
 }
 
+if (files instanceof SupabaseFiles) {
+  try {
+    const ready = await files.ensureBucket();
+    if (!ready) console.warn("The file bucket is not ready. Check the service role key.");
+  } catch (error) {
+    console.error("Bucket check skipped", error);
+  }
+}
+
 const allowedOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
   .split(",")
   .map((origin) => origin.trim())
