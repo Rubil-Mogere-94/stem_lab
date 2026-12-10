@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.vercel
+.freebuff/
+Stemlab+Ui+Renders.tar.gz
+
+.env
+.env.local
+*.local
+
+backend/.venv/
+backend/__pycache__/
+backend/app/__pycache__/
+backend/stemlab.db
+backend/uploads/
