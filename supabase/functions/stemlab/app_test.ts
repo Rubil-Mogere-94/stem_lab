@@ -384,6 +384,49 @@ Deno.test("forgot answers the same for an unknown email and sends nothing", asyn
   assert(bad.status === 422, `bad email returned ${bad.status}`);
 });
 
+Deno.test("forgot stops after too many reset emails for one address", async () => {
+  const { handler, mail } = makeApp();
+  await register(handler, "learner@example.com", "learner");
+
+  for (let index = 0; index < 3; index += 1) {
+    const response = await call(handler, "/api/auth/forgot", {
+      method: "POST",
+      body: JSON.stringify({ email: "learner@example.com" }),
+    });
+    assert(response.status === 200, `reset request ${index} returned ${response.status}`);
+  }
+  assert(mail.sent.length === 3, `expected 3 emails, got ${mail.sent.length}`);
+
+  const blocked = await call(handler, "/api/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email: "learner@example.com" }),
+  });
+  assert(blocked.status === 429, `the fourth reset request returned ${blocked.status}`);
+  assert(mail.sent.length === 3, "an email was sent after the limit");
+
+  const other = await call(handler, "/api/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email: "other@example.com" }),
+  });
+  assert(other.status === 200, `another address was blocked: ${other.status}`);
+});
+
+Deno.test("forgot stops after too many reset emails from one network", async () => {
+  const { handler } = makeApp();
+  const headers = { "x-forwarded-for": "203.0.113.7" };
+  let last = 0;
+  for (let index = 0; index < 11; index += 1) {
+    const response = await call(handler, "/api/auth/forgot", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email: `person${index}@example.com` }),
+    });
+    last = response.status;
+    if (index < 10) assert(last === 200, `request ${index} returned ${last}`);
+  }
+  assert(last === 429, `the eleventh request returned ${last}`);
+});
+
 Deno.test("login stops after too many wrong passwords", async () => {
   const { handler } = makeApp();
   await register(handler, "learner@example.com", "learner");

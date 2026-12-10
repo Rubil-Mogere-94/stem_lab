@@ -13,6 +13,8 @@ const HOUR_MS = 60 * 60 * 1000;
 const LOGIN_EMAIL_MAX = 8;
 const LOGIN_IP_MAX = 25;
 const REGISTER_IP_MAX = 10;
+const FORGOT_EMAIL_MAX = 3;
+const FORGOT_IP_MAX = 10;
 const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt"];
 
 export class HttpError extends Error {
@@ -196,6 +198,19 @@ async function route(request: Request, deps: AppDeps, cors: Record<string, strin
     const body = await readBody(request);
     const email = String(body.email ?? "").trim().toLowerCase();
     if (!EMAIL_RE.test(email)) throw new HttpError(422, "Add a valid email address.");
+
+    // Stop loops that would fill one inbox with reset emails.
+    const ip = clientIp(request);
+    const emailKey = `forgot-email:${email}`;
+    const ipKey = `forgot-ip:${ip}`;
+    if (await deps.store.hits(emailKey, QUARTER_HOUR_MS) >= FORGOT_EMAIL_MAX) {
+      throw new HttpError(429, "Too many reset emails. Wait 15 minutes and try again.");
+    }
+    if (ip && (await deps.store.hits(ipKey, QUARTER_HOUR_MS) >= FORGOT_IP_MAX)) {
+      throw new HttpError(429, "Too many reset emails from this network. Wait 15 minutes.");
+    }
+    await deps.store.recordHit(emailKey, QUARTER_HOUR_MS);
+    if (ip) await deps.store.recordHit(ipKey, QUARTER_HOUR_MS);
 
     // The answer is always the same, so nobody can test which emails have an account.
     const reply = { sent: true, message: "If that email has an account, we sent a reset link." };
